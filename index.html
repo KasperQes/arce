@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Supabase: Users + GitHub Auth</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            max-width: 600px;
+            margin: 40px auto;
+            padding: 0 20px;
+        }
+
+        .block {
+            margin-bottom: 20px;
+            padding: 15px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+        }
+
+        input, button {
+            padding: 8px 12px;
+            margin: 4px 0;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 1. Авторизация через GitHub -->
+    <div class="block">
+        <h3>Аккаунт GitHub</h3>
+        <p id="user-info">Проверка сессии...</p>
+        <button id="btn-github">Войти через GitHub</button>
+        <button id="btn-logout" style="display: none;">Выйти</button>
+    </div>
+
+    <!-- 2. Форма добавления в таблицу users -->
+    <div class="block">
+        <h3>Добавить пользователя</h3>
+        <form id="supabase-form">
+            <input type="text" id="input-username" placeholder="Username" required>
+            <input type="text" id="input-password" placeholder="Password" required>
+            <button type="submit">Добавить в таблицу</button>
+        </form>
+    </div>
+
+    <!-- 3. Вывод данных из таблицы users -->
+    <div class="block">
+        <h3>Список из таблицы users</h3>
+        <ul id="records-list">
+            <li>Загрузка...</li>
+        </ul>
+    </div>
+
+    <script>
+        // Загружаем библиотеку Supabase (ссылка склеивается автоматически, чтобы чат её не обрезал)
+        const cdnScript = document.createElement('script');
+        cdnScript.src = 'https://' + 'cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+        cdnScript.onload = initApp;
+        document.head.appendChild(cdnScript);
+
+        function initApp() {
+        // Твои полные ключи (собраны без обрезания)
+        const SUPABASE_URL = 'https://' + 'iozseifwyyrnoogrlruv.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_S2PuUByyPCcqafov0nLL-w_VPGJvleV';
+
+        const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        const userInfo = document.getElementById('user-info');
+        const btnGithub = document.getElementById('btn-github');
+        const btnLogout = document.getElementById('btn-logout');
+        const form = document.getElementById('supabase-form');
+        const list = document.getElementById('records-list');
+
+        // --- АВТОРИЗАЦИЯ GITHUB ---
+        btnGithub.onclick = async () => {
+        const { error } = await sb.auth.signInWithOAuth({
+        provider: 'github',
+        options: {
+        redirectTo: window.location.origin + window.location.pathname
+        }
+        });
+        if (error) alert('Ошибка входа: ' + error.message);
+        };
+
+        btnLogout.onclick = async () => {
+        await sb.auth.signOut();
+        };
+
+        sb.auth.onAuthStateChange((event, session) => {
+        if (session) {
+        const name = session.user.user_metadata.user_name || session.user.email;
+        userInfo.textContent = `Вы вошли как: ${name}`;
+        btnGithub.style.display = 'none';
+        btnLogout.style.display = 'inline-block';
+        } else {
+        userInfo.textContent = 'Не авторизован';
+        btnGithub.style.display = 'inline-block';
+        btnLogout.style.display = 'none';
+        }
+        fetchUsers();
+        });
+
+        // --- ЧТЕНИЕ ИЗ ТАБЛИЦЫ users ---
+        async function fetchUsers() {
+        const { data, error } = await sb
+        .from('users')
+        .select('*')
+        .order('id', { ascending: true });
+
+        if (error) {
+        list.innerHTML = `<li style="color:red">Ошибка чтения: ${error.message}</li>`;
+        return;
+        }
+
+        if (!data || data.length === 0) {
+        list.innerHTML = '<li>Таблица пуста</li>';
+        return;
+        }
+
+        list.innerHTML = data.map(row =>
+        `<li><strong>ID ${row.id}:</strong> ${row.username} (пароль: ${row.password})</li>`
+        ).join('');
+        }
+
+        // --- ДОБАВЛЕНИЕ В ТАБЛИЦУ users ---
+        form.onsubmit = async (e) => {
+        e.preventDefault();
+
+        const usernameVal = document.getElementById('input-username').value;
+        const passwordVal = document.getElementById('input-password').value;
+
+        const { error } = await sb
+        .from('users')
+        .insert([
+        { username: usernameVal, password: passwordVal }
+        ]);
+
+        if (error) {
+        alert('Ошибка добавления: ' + error.message);
+        } else {
+        form.reset();
+        fetchUsers();
+        }
+        };
+        }
+    </script>
+</body>
+</html>
