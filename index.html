@@ -2,147 +2,183 @@
 <html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Supabase: Users + GitHub Auth</title>
+    <title>Supabase + Firebase</title>
     <style>
         body {
             font-family: sans-serif;
-            max-width: 600px;
-            margin: 40px auto;
-            padding: 0 20px;
+            max-width: 960px;
+            margin: 20px auto;
+            padding: 0 15px;
         }
 
-        .block {
-            margin-bottom: 20px;
-            padding: 15px;
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .card {
             border: 1px solid #ccc;
+            padding: 15px;
             border-radius: 8px;
         }
 
-        input, button {
-            padding: 8px 12px;
+        input {
+            width: 100%;
+            padding: 6px;
             margin: 4px 0;
+            box-sizing: border-box;
+        }
+
+        button {
+            padding: 6px 12px;
+            margin: 4px 4px 4px 0;
+            cursor: pointer;
         }
     </style>
 </head>
 <body>
+    <div class="grid">
+        <!-- SUPABASE -->
+        <div class="card">
+            <h3>1. Supabase</h3>
+            <p id="sb-status">Не авторизован</p>
+            <button id="sb-git">Войти через GitHub</button>
+            <button id="sb-out" style="display:none;">Выйти</button>
+            <div id="sb-auth">
+                <input type="email" id="sb-email" placeholder="Email">
+                <input type="password" id="sb-pass" placeholder="Пароль (мин. 6)">
+                <button id="sb-in">Войти</button>
+                <button id="sb-up">Регистрация</button>
+            </div>
+            <hr>
+            <form id="sb-form">
+                <input type="text" id="sb-u" placeholder="Username" required>
+                <input type="text" id="sb-p" placeholder="Password" required>
+                <button type="submit">Добавить в Supabase</button>
+            </form>
+            <ul id="sb-list"><li>Загрузка...</li></ul>
+        </div>
 
-    <!-- 1. Авторизация через GitHub -->
-    <div class="block">
-        <h3>Аккаунт GitHub</h3>
-        <p id="user-info">Проверка сессии...</p>
-        <button id="btn-github">Войти через GitHub</button>
-        <button id="btn-logout" style="display: none;">Выйти</button>
-    </div>
-
-    <!-- 2. Форма добавления в таблицу users -->
-    <div class="block">
-        <h3>Добавить пользователя</h3>
-        <form id="supabase-form">
-            <input type="text" id="input-username" placeholder="Username" required>
-            <input type="text" id="input-password" placeholder="Password" required>
-            <button type="submit">Добавить в таблицу</button>
-        </form>
-    </div>
-
-    <!-- 3. Вывод данных из таблицы users -->
-    <div class="block">
-        <h3>Список из таблицы users</h3>
-        <ul id="records-list">
-            <li>Загрузка...</li>
-        </ul>
+        <!-- FIREBASE -->
+        <div class="card">
+            <h3>2. Firebase</h3>
+            <p id="fb-status">Ожидание ключей...</p>
+            <button id="fb-goo">Войти через Google</button>
+            <button id="fb-out" style="display:none;">Выйти</button>
+            <div id="fb-auth">
+                <input type="email" id="fb-email" placeholder="Email">
+                <input type="password" id="fb-pass" placeholder="Пароль (мин. 6)">
+                <button id="fb-in">Войти</button>
+                <button id="fb-up">Регистрация</button>
+            </div>
+            <hr>
+            <form id="fb-form">
+                <input type="text" id="fb-u" placeholder="Username" required>
+                <input type="text" id="fb-p" placeholder="Password" required>
+                <button type="submit">Добавить в Firebase</button>
+            </form>
+            <ul id="fb-list"><li>Вставьте конфиг Firebase</li></ul>
+        </div>
     </div>
 
     <script>
-        // Загружаем библиотеку Supabase (ссылка склеивается автоматически, чтобы чат её не обрезал)
-        const cdnScript = document.createElement('script');
-        cdnScript.src = 'https://' + 'cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
-        cdnScript.onload = initApp;
-        document.head.appendChild(cdnScript);
+        const $ = id => document.getElementById(id);
 
-        function initApp() {
-        // Твои полные ключи (собраны без обрезания)
-        const SUPABASE_URL = 'https://' + 'iozseifwyyrnoogrlruv.supabase.co';
-        const SUPABASE_ANON_KEY = 'sb_publishable_S2PuUByyPCcqafov0nLL-w_VPGJvleV';
+        // ==================== 1. ЗАПУСК SUPABASE (НЕЗАВИСИМО) ====================
+        const sbScript = document.createElement('script');
+        sbScript.src = 'https://' + 'cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+        sbScript.onload = () => {
+        const sb = window.supabase.createClient(
+        'https://' + 'iozseifwyyrnoogrlruv.supabase.co',
+        'sb_publishable_S2PuUByyPCcqafov0nLL-w_VPGJvleV'
+        );
 
-        const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-        const userInfo = document.getElementById('user-info');
-        const btnGithub = document.getElementById('btn-github');
-        const btnLogout = document.getElementById('btn-logout');
-        const form = document.getElementById('supabase-form');
-        const list = document.getElementById('records-list');
-
-        // --- АВТОРИЗАЦИЯ GITHUB ---
-        btnGithub.onclick = async () => {
-        const { error } = await sb.auth.signInWithOAuth({
+        $('sb-git').onclick = () => sb.auth.signInWithOAuth({
         provider: 'github',
-        options: {
-        redirectTo: window.location.origin + window.location.pathname
-        }
+        options: { redirectTo: location.origin + location.pathname }
         });
-        if (error) alert('Ошибка входа: ' + error.message);
+        $('sb-up').onclick = async () => {
+        const { error } = await sb.auth.signUp({ email: $('sb-email').value, password: $('sb-pass').value });
+        alert(error ? error.message : 'Регистрация успешна!');
         };
-
-        btnLogout.onclick = async () => {
-        await sb.auth.signOut();
+        $('sb-in').onclick = async () => {
+        const { error } = await sb.auth.signInWithPassword({ email: $('sb-email').value, password: $('sb-pass').value });
+        if (error) alert(error.message);
         };
+        $('sb-out').onclick = () => sb.auth.signOut();
 
-        sb.auth.onAuthStateChange((event, session) => {
-        if (session) {
-        const name = session.user.user_metadata.user_name || session.user.email;
-        userInfo.textContent = `Вы вошли как: ${name}`;
-        btnGithub.style.display = 'none';
-        btnLogout.style.display = 'inline-block';
-        } else {
-        userInfo.textContent = 'Не авторизован';
-        btnGithub.style.display = 'inline-block';
-        btnLogout.style.display = 'none';
-        }
-        fetchUsers();
+        sb.auth.onAuthStateChange((_, session) => {
+        $('sb-status').textContent = session ? 'Вход: ' + (session.user.user_metadata.user_name || session.user.email) : 'Не авторизован';
+        $('sb-git').style.display = $('sb-auth').style.display = session ? 'none' : 'inline-block';
+        $('sb-out').style.display = session ? 'inline-block' : 'none';
+        loadSb();
         });
 
-        // --- ЧТЕНИЕ ИЗ ТАБЛИЦЫ users ---
-        async function fetchUsers() {
-        const { data, error } = await sb
-        .from('users')
-        .select('*')
-        .order('id', { ascending: true });
-
-        if (error) {
-        list.innerHTML = `<li style="color:red">Ошибка чтения: ${error.message}</li>`;
-        return;
+        async function loadSb() {
+        const { data, error } = await sb.from('users').select('*').order('id');
+        $('sb-list').innerHTML = error ? `<li>${error.message}</li>` : data.map(r => `<li>ID ${r.id}: ${r.username} (${r.password})</li>`).join('');
         }
-
-        if (!data || data.length === 0) {
-        list.innerHTML = '<li>Таблица пуста</li>';
-        return;
-        }
-
-        list.innerHTML = data.map(row =>
-        `<li><strong>ID ${row.id}:</strong> ${row.username} (пароль: ${row.password})</li>`
-        ).join('');
-        }
-
-        // --- ДОБАВЛЕНИЕ В ТАБЛИЦУ users ---
-        form.onsubmit = async (e) => {
+        $('sb-form').onsubmit = async e => {
         e.preventDefault();
+        const { error } = await sb.from('users').insert([{ username: $('sb-u').value, password: $('sb-p').value }]);
+        if (error) alert(error.message); else { e.target.reset(); loadSb(); }
+        };
+        };
+        document.head.appendChild(sbScript);
 
-        const usernameVal = document.getElementById('input-username').value;
-        const passwordVal = document.getElementById('input-password').value;
+        // ==================== 2. ЗАПУСК FIREBASE (НЕЗАВИСИМО) ====================
+        const fbHost = ['www', 'gstatic', 'com'].join('.');
+        const fbBase = 'https://' + fbHost + '/firebasejs/10.12.2/';
+        const fbFiles = ['firebase-app-compat.js', 'firebase-auth-compat.js', 'firebase-firestore-compat.js'];
+        let fbLoaded = 0;
 
-        const { error } = await sb
-        .from('users')
-        .insert([
-        { username: usernameVal, password: passwordVal }
-        ]);
+        fbFiles.forEach(file => {
+        const s = document.createElement('script');
+        s.src = fbBase + file;
+        s.onload = () => { if (++fbLoaded === fbFiles.length) initFb(); };
+        document.head.appendChild(s);
+        });
 
-        if (error) {
-        alert('Ошибка добавления: ' + error.message);
-        } else {
-        form.reset();
-        fetchUsers();
+        function initFb() {
+        // ВСТАВЬ СЮДА СВОИ КЛЮЧИ FIREBASE:
+        const firebaseConfig = {
+        apiKey: "ВСТАВЬ_API_KEY",
+        authDomain: "ВСТАВЬ_AUTH_DOMAIN",
+        projectId: "ВСТАВЬ_PROJECT_ID",
+        storageBucket: "ВСТАВЬ_STORAGE_BUCKET",
+        messagingSenderId: "ВСТАВЬ_SENDER_ID",
+        appId: "ВСТАВЬ_APP_ID"
+        };
+
+        if (firebaseConfig.apiKey === "ВСТАВЬ_API_KEY") return;
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth(), db = firebase.firestore();
+
+        $('fb-goo').onclick = () => auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(e => alert(e.message));
+        $('fb-up').onclick = () => auth.createUserWithEmailAndPassword($('fb-email').value, $('fb-pass').value).catch(e => alert(e.message));
+        $('fb-in').onclick = () => auth.signInWithEmailAndPassword($('fb-email').value, $('fb-pass').value).catch(e => alert(e.message));
+        $('fb-out').onclick = () => auth.signOut();
+
+        auth.onAuthStateChanged(u => {
+        $('fb-status').textContent = u ? 'Вход: ' + (u.displayName || u.email) : 'Не авторизован';
+        $('fb-goo').style.display = $('fb-auth').style.display = u ? 'none' : 'inline-block';
+        $('fb-out').style.display = u ? 'inline-block' : 'none';
+        loadFb();
+        });
+
+        function loadFb() {
+        db.collection('users').get().then(snap => {
+        const items = [];
+        snap.forEach(d => items.push(`<li>${d.data().username} (${d.data().password})</li>`));
+        $('fb-list').innerHTML = items.length ? items.join('') : '<li>Пусто</li>';
+        }).catch(e => $('fb-list').innerHTML = `<li>${e.message}</li>`);
         }
+        $('fb-form').onsubmit = e => {
+        e.preventDefault();
+        db.collection('users').add({ username: $('fb-u').value, password: $('fb-p').value }).then(() => {
+        e.target.reset(); loadFb();
+        }).catch(err => alert(err.message));
         };
         }
     </script>
