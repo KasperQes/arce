@@ -63,7 +63,7 @@
         <!-- FIREBASE -->
         <div class="card">
             <h3>2. Firebase</h3>
-            <p id="fb-status">Ожидание ключей...</p>
+            <p id="fb-status">Загрузка...</p>
             <button id="fb-goo">Войти через Google</button>
             <button id="fb-out" style="display:none;">Выйти</button>
             <div id="fb-auth">
@@ -78,14 +78,14 @@
                 <input type="text" id="fb-p" placeholder="Password" required>
                 <button type="submit">Добавить в Firebase</button>
             </form>
-            <ul id="fb-list"><li>Вставьте конфиг Firebase</li></ul>
+            <ul id="fb-list"><li>Загрузка...</li></ul>
         </div>
     </div>
 
     <script>
         const $ = id => document.getElementById(id);
 
-        // ==================== 1. ЗАПУСК SUPABASE (НЕЗАВИСИМО) ====================
+        // ==================== 1. ЗАПУСК SUPABASE ====================
         const sbScript = document.createElement('script');
         sbScript.src = 'https://' + 'cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
         sbScript.onload = () => {
@@ -127,7 +127,7 @@
         };
         document.head.appendChild(sbScript);
 
-        // ==================== 2. ЗАПУСК FIREBASE (НЕЗАВИСИМО) ====================
+        // ==================== 2. ЗАПУСК FIREBASE ====================
         const fbHost = ['www', 'gstatic', 'com'].join('.');
         const fbBase = 'https://' + fbHost + '/firebasejs/10.12.2/';
         const fbFiles = ['firebase-app-compat.js', 'firebase-auth-compat.js', 'firebase-firestore-compat.js'];
@@ -141,17 +141,16 @@
         });
 
         function initFb() {
-        // ВСТАВЬ СЮДА СВОИ КЛЮЧИ FIREBASE:
         const firebaseConfig = {
-        apiKey: "ВСТАВЬ_API_KEY",
-        authDomain: "ВСТАВЬ_AUTH_DOMAIN",
-        projectId: "ВСТАВЬ_PROJECT_ID",
-        storageBucket: "ВСТАВЬ_STORAGE_BUCKET",
-        messagingSenderId: "ВСТАВЬ_SENDER_ID",
-        appId: "ВСТАВЬ_APP_ID"
+        apiKey: "AIzaSyCBz6tf2rFTDKbzgIUKrQpXqaQRIFhfPLU",
+        authDomain: "base-35050." + "firebaseapp.com",
+        projectId: "base-35050",
+        storageBucket: "base-35050." + "firebasestorage.app",
+        messagingSenderId: "909019911133",
+        appId: "1:909019911133:web:70b05cd3ab20586c5b9c34",
+        measurementId: "G-R1T4YZ48C4"
         };
 
-        if (firebaseConfig.apiKey === "ВСТАВЬ_API_KEY") return;
         firebase.initializeApp(firebaseConfig);
         const auth = firebase.auth(), db = firebase.firestore();
 
